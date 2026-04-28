@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 决策者 - 数据可视化大屏</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        .header { text-align: center; color: #333; margin-bottom: 30px; }
+        .dashboard-container { display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; max-width: 1200px; margin: 0 auto; }
+        .chart-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); width: 450px; height: 400px; }
+        .nav-btn { display: block; width: 200px; margin: 20px auto; text-align: center; background: #3498db; color: white; text-decoration: none; padding: 10px; border-radius: 5px; }
+        .nav-btn:hover { background: #2980b9; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>📊 美食数据可视化分析中心</h1>
+    <p>基于本地数据库实时生成的饮食结构报告</p>
+</div>
+
+<div class="dashboard-container">
+    <div id="categoryChart" class="chart-card"></div>
+    <div id="ratingChart" class="chart-card"></div>
+</div>
+
+<a href="/index.html" class="nav-btn">⬅️ 返回 AI 控制台</a>
+
+<script>
+    // 页面加载时，立刻向我们的 Spring Boot 后端请求数据
+    window.onload = function() {
+        fetch('/api/meals')
+            .then(response => response.json())
+            .then(data => {
+                // 数据拿到了，开始渲染图表！
+                renderCategoryPieChart(data);
+                renderRatingBarChart(data);
+            })
+            .catch(error => console.error('获取数据失败:', error));
+    };
+
+    // 📈 渲染图表 1：饮食结构饼图
+    function renderCategoryPieChart(data) {
+        // 1. 数据清洗：统计每个分类有多少个菜
+        const categoryCount = {};
+        data.forEach(meal => {
+            const cat = meal.category || '未分类';
+            categoryCount[cat] = (categoryCount[cat] || 0) + 1;
+        });
+
+        // 转换为 ECharts 需要的格式 [{name: '快餐', value: 3}, ...]
+        const pieData = Object.keys(categoryCount).map(key => {
+            return { name: key, value: categoryCount[key] };
+        });
+
+        // 2. 初始化 ECharts 实例并配置
+        const chart = echarts.init(document.getElementById('categoryChart'));
+        chart.setOption({
+            title: { text: '我的饮食结构占比', left: 'center' },
+            tooltip: { trigger: 'item', formatter: '{a} <br/>{b} : {c} 项 ({d}%)' },
+            legend: { bottom: 10, left: 'center' },
+            series: [
+                {
+                    name: '饮食分类',
+                    type: 'pie',
+                    radius: '55%',
+                    center: ['50%', '50%'],
+                    data: pieData,
+                    emphasis: {
+                        itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.5)' }
+                    }
+                }
+            ]
+        });
+    }
+
+    // 📈 渲染图表 2：美食好评榜柱状图
+    function renderRatingBarChart(data) {
+        // 1. 数据清洗：按评分从高到低排序，并取出前 5 名
+        const sortedData = data.sort((a, b) => b.myRating - a.myRating).slice(0, 5);
+        const names = sortedData.map(meal => meal.name);
+        const ratings = sortedData.map(meal => meal.myRating);
+
+        // 2. 初始化 ECharts 实例并配置
+        const chart = echarts.init(document.getElementById('ratingChart'));
+        chart.setOption({
+            title: { text: '最高分美食 TOP 5', left: 'center' },
+            tooltip: { trigger: 'axis' },
+            xAxis: {
+                type: 'category',
+                data: names,
+                axisLabel: { interval: 0, rotate: 30 } // 名字太长倾斜显示
+            },
+            yAxis: { type: 'value', max: 5 }, // 评分满分是 5
+            series: [
+                {
+                    data: ratings,
+                    type: 'bar',
+                    itemStyle: { color: '#e74c3c' }, // 设置柱子颜色为漂亮的红色
+                    label: { show: true, position: 'top' } // 柱子顶部显示具体分数
+                }
+            ]
+        });
+    }
+</script>
+</body>
+</html>

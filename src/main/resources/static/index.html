@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 智能体管家 - 今天吃什么</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.05); }
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 30px; }
+
+        /* AI 对话区 */
+        .agent-section { padding: 20px; background: #fafbfc; border-radius: 12px; border: 1px solid #e1e4e8; margin-bottom: 30px; }
+        .input-group { display: flex; gap: 10px; }
+        input[type="text"] { flex: 1; padding: 15px; border: 2px solid #e1e4e8; border-radius: 8px; font-size: 16px; outline: none; transition: 0.3s; }
+        input[type="text"]:focus { border-color: #9b59b6; }
+        button.btn-send { background-color: #9b59b6; color: white; border: none; padding: 0 25px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+        button.btn-send:hover { background-color: #8e44ad; }
+
+        /* AI 回复框 */
+        .ai-response { margin-top: 20px; padding: 15px 20px; background: #f3e5f5; border-radius: 8px; border-left: 4px solid #9b59b6; font-size: 16px; line-height: 1.6; display: none; }
+        .ai-response.loading { background: #fff3cd; border-left-color: #ffc107; color: #856404; }
+
+        /* 数据展示区 */
+        .list-section { padding: 20px; background: #ffffff; border-radius: 12px; border: 1px solid #e1e4e8; }
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .list-header h3 { margin: 0; color: #2c3e50; }
+        .nav-btn { font-size: 14px; color: #3498db; text-decoration: none; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+        th { background-color: #f8f9fa; color: #6c757d; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🍽️ AI 餐饮管家</h1>
+    <p class="subtitle">自然语言全权托管，想吃什么直接吩咐</p>
+
+    <div class="agent-section">
+        <div class="input-group">
+            <input type="text" id="commandInput" placeholder="例如：今天下雨好冷推荐个吃的、或者 帮我把汉堡删了、或者 录入一个北京烤鸭..." onkeypress="handleEnter(event)">
+            <button class="btn-send" onclick="sendToAgent()">发送指令 🚀</button>
+        </div>
+        <div id="aiResponseBox" class="ai-response"></div>
+    </div>
+
+    <div class="list-section">
+        <div class="list-header">
+            <h3>🗺️ 实时美食数据库</h3>
+            <a href="/dashboard.html" class="nav-btn">📊 查看数据大屏 ➔</a>
+        </div>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>名称</th>
+                <th>分类</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="mealTableBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 1. 页面加载完成，获取一次初始数据
+    window.onload = loadMeals;
+
+    // 2. 监听回车键发送
+    function handleEnter(event) {
+        if (event.key === 'Enter') {
+            sendToAgent();
+        }
+    }
+
+    // 3. 核心大招：将一句话发送给 AI Agent
+    function sendToAgent() {
+        const command = document.getElementById('commandInput').value.trim();
+        if (!command) return;
+
+        const responseBox = document.getElementById('aiResponseBox');
+
+        // 显示加载状态
+        responseBox.style.display = 'block';
+        responseBox.className = 'ai-response loading';
+        responseBox.innerHTML = '🧠 AI 正在分析意图并操作数据库，请稍候...';
+
+        // 调用我们强大的 Agent 接口
+        fetch(`/api/meals/agent?command=${encodeURIComponent(command)}`)
+            .then(response => response.text())
+            .then(text => {
+                // 显示 AI 的最终回复
+                responseBox.className = 'ai-response';
+                responseBox.innerHTML = text;
+
+                // 🌟 重点：无论 AI 做了什么（哪怕它偷偷删了/加了数据），我们都重新刷新一下下方的表格，保证数据一致！
+                loadMeals();
+
+                // 清空输入框
+                document.getElementById('commandInput').value = '';
+            })
+            .catch(err => {
+                responseBox.className = 'ai-response';
+                responseBox.style.borderLeftColor = '#e74c3c';
+                responseBox.innerHTML = '❌ 呼叫 AI 失败，请检查后端服务。';
+            });
+    }
+
+    // 4. 辅助功能：获取并渲染表格 (只作为数据展示，保留手动删除兜底)
+    function loadMeals() {
+        fetch('/api/meals')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('mealTableBody');
+                tbody.innerHTML = '';
+                data.forEach(meal => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${meal.id}</td>
+                        <td><strong>${meal.name}</strong></td>
+                        <td>${meal.category}</td>
+                        <td>
+                            <a href="javascript:void(0)" onclick="document.getElementById('commandInput').value='帮我把ID为 ${meal.id} 的 ${meal.name} 删除了'; sendToAgent();" style="color: #e74c3c; text-decoration: none;">让AI删除</a>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/meal_db?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
+    username: root
+    password: 123456  # 改成你的密码
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  application:
+    name: mealdecider
+
+# 告诉 MyBatis 如果实体类字段是 myRating(驼峰)，自动映射数据库的 my_rating(下划线)
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+ai:
+  zhipu:
+    # 意思是：优先从电脑环境变量中读取 ZHIPU_API_KEY，如果读不到，就用冒号后面的占位符
+    api-key: ${ZHIPU_API_KEY:请在运行环境中配置你的真实API_KEY}
+
+logging:
+  file:
+    name: logs/mealdecider.log # 将日志存入项目根目录的 logs 文件夹下
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB      # 单个文件超过 10MB 自动打包切割
+      max-history: 30          # 历史日志保留 30 天
+  level:
+    root: INFO                 # 整个系统的默认日志级别
+    com.jet.mealdecider.mapper: DEBUG # 🌟 开启 Mapper 的 Debug 级别，能直接看到执行的真实 SQL！
